@@ -20,7 +20,7 @@ flowchart LR
 1. The ESP32 reads the joystick's two analog axes and averages the samples to reduce noise.
 2. It compares the reading with the resting position measured at startup. Movements inside a dead zone are ignored.
 3. It publishes `up`, `down`, `left` or `right` to the `/ifpe/ads/joystick` topic. While the joystick is held, the command is repeated every 500 ms.
-4. The game subscribes to the same topic and moves the player. There are three levels.
+4. The game subscribes to the same topic and moves the player. Every level is a new random maze, and there is no last level. Mazes grow until level 7 and then keep the same size.
 
 ## Tech stack
 
@@ -85,7 +85,7 @@ Leave the joystick at rest while the board starts, because that is when it measu
 
 ```
 esp32_with_joystick/   ESP32 firmware
-labirinto/             Maze game and virtual joystick
+labirinto/             Maze game, maze generator and virtual joystick
 docs/                  Demo GIF
 mosquitto.conf         Broker configuration for local testing
 README.pt-BR.md        Documentation in Portuguese

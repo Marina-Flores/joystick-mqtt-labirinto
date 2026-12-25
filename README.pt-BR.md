@@ -84,7 +84,7 @@ Cada movimento publicado no tópico `/ifpe/ads/joystick` faz o personagem se mov
    http://localhost:8000/?broker=ws://192.168.1.100:9001&topic=/ifpe/ads/joystick
    ```
 5. Assim que chegarem mensagens (`up`, `down`, `left`, `right`), o personagem se moverá no labirinto.
-6. O jogo possui múltiplos níveis que avançam automaticamente até a vitória final.
+6. Cada nível é um labirinto novo, sorteado na hora, e não existe um último nível. Os labirintos crescem até o nível 7 e depois mantêm o tamanho.
 
 ### 🕹️ Joystick virtual (sem o ESP32)
 
@@ -114,7 +114,7 @@ Não é necessário instalar nada além do navegador.
 ```
 📂 joystick-mqtt-labirinto
  ┣ 📂 esp32_with_joystick   → Código fonte do ESP32
- ┣ 📂 labirinto             → Jogo e joystick virtual em HTML/JS
+ ┣ 📂 labirinto             → Jogo, gerador de labirintos e joystick virtual em HTML/JS
  ┣ 📜 mosquitto.conf        → Configuração do broker para testes locais
  ┣ 📂 docs                  → GIF de demonstração
  ┣ 📜 README.md             → Documentação em inglês

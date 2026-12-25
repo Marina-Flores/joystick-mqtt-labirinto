@@ -71,18 +71,17 @@
   <div id="victory" role="dialog" aria-labelledby="victoryTitle" aria-describedby="victoryText" hidden>
     <h3 id="victoryTitle">Parabéns!</h3>
     <p id="victoryText"></p>
-    <button id="continueButton" type="button"></button>
+    <button id="continueButton" type="button">Próximo nível</button>
     <p>Ou solte o joystick e mova de novo.</p>
   </div>
 </div>
 
 <script src="config.js"></script>
+<script src="maze.js"></script>
 <script>
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
-const tileSize = 40;
-const rows = 12;
-const cols = 12;
+const BOARD_SIZE = 480;
 const levelInfo = document.getElementById("levelInfo");
 const victory = document.getElementById("victory");
 const victoryText = document.getElementById("victoryText");
@@ -90,62 +89,15 @@ const continueButton = document.getElementById("continueButton");
 const RELEASE_TIME = 1000;
 let lastCommandTime = 0;
 
-const levels = [
-  [
-    [0,0,0,0,1,0,0,0,1,0,0,0],
-    [1,1,1,0,1,0,1,0,1,0,1,0],
-    [0,0,0,0,0,0,1,0,0,0,1,0],
-    [0,1,1,1,1,0,1,1,1,0,0,0],
-    [0,0,0,0,1,0,0,0,1,1,1,0],
-    [0,1,1,0,1,1,1,0,0,0,0,0],
-    [0,1,0,0,0,0,1,1,1,1,0,1],
-    [0,1,0,1,1,0,0,0,0,1,0,0],
-    [0,0,0,1,0,0,1,1,0,1,1,0],
-    [1,1,0,1,0,1,1,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,1,1,1,0],
-    [0,1,1,1,1,1,1,0,0,0,0,0]
-  ],
-  [
-    [0,1,1,0,1,0,0,0,1,1,1,0],
-    [0,0,1,0,1,0,1,0,0,0,1,0],
-    [1,0,1,0,1,0,1,1,1,0,1,0],
-    [1,0,0,0,0,0,0,0,1,0,1,0],
-    [1,1,1,1,1,1,1,0,1,0,1,0],
-    [0,0,0,0,0,0,1,0,0,0,0,0],
-    [0,1,1,1,1,0,1,1,1,1,1,0],
-    [0,1,0,0,0,0,0,0,0,0,1,0],
-    [0,1,0,1,1,1,1,1,1,0,1,0],
-    [0,0,0,1,0,0,0,0,1,0,0,0],
-    [1,1,0,1,0,1,1,0,1,1,1,0],
-    [0,0,0,0,0,0,0,0,0,0,0,0]
-  ],
-  [
-    [0,1,1,1,1,1,1,1,1,1,1,0],
-    [0,0,0,0,0,0,0,0,0,0,1,0],
-    [1,1,1,1,1,1,1,1,1,0,1,0],
-    [0,0,0,0,0,0,0,0,1,0,1,0],
-    [0,1,1,1,1,1,1,0,1,0,1,0],
-    [0,1,0,0,0,0,0,0,1,0,1,0],
-    [0,1,0,1,1,1,1,1,1,0,1,0],
-    [0,1,0,1,0,0,0,0,0,0,1,0],
-    [0,1,0,1,0,1,1,1,1,1,1,0],
-    [0,0,0,1,0,1,0,0,0,0,0,0],
-    [1,1,1,1,0,1,0,1,1,1,1,1],
-    [0,0,0,0,0,0,0,0,0,0,0,0]
-  ]
-];
-
-let currentLevel = 0;
-let maze = levels[currentLevel];
-let start = { x: 0, y: 0 };
-let end = { x: cols - 1, y: rows - 1 };
-let player = { x: start.x, y: start.y };
+const start = { x: 0, y: 0 };
+let currentLevel = 1;
+let size, tileSize, maze, end, player;
 
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
       ctx.fillStyle = maze[y][x] === 1 ? "black" : "white";
       ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
       ctx.strokeRect(x * tileSize, y * tileSize, tileSize, tileSize);
@@ -166,7 +118,7 @@ function draw() {
   );
   ctx.fill();
 
-  levelInfo.textContent = `Nível: ${currentLevel + 1} / ${levels.length}`;
+  levelInfo.textContent = `Nível: ${currentLevel}`;
 }
 
 function move(dx, dy) {
@@ -174,8 +126,8 @@ function move(dx, dy) {
   const newY = player.y + dy;
 
   if (
-    newX >= 0 && newX < cols &&
-    newY >= 0 && newY < rows &&
+    newX >= 0 && newX < size &&
+    newY >= 0 && newY < size &&
     maze[newY][newX] === 0
   ) {
     player.x = newX;
@@ -199,18 +151,14 @@ function checkWin() {
 }
 
 function showVictory() {
-  const lastLevel = currentLevel === levels.length - 1;
-  victoryText.textContent = lastLevel
-    ? "Você venceu todos os níveis!"
-    : `Você completou o nível ${currentLevel + 1}.`;
-  continueButton.textContent = lastLevel ? "Jogar de novo" : "Próximo nível";
+  victoryText.textContent = `Você completou o nível ${currentLevel}.`;
   victory.hidden = false;
   continueButton.focus();
 }
 
 function nextLevel() {
   victory.hidden = true;
-  currentLevel = (currentLevel + 1) % levels.length;
+  currentLevel++;
   loadLevel();
 }
 
@@ -228,9 +176,12 @@ function handleCommand(direction) {
 }
 
 function loadLevel() {
-  maze = levels[currentLevel];
-  player.x = start.x;
-  player.y = start.y;
+  size = mazeSizeForLevel(currentLevel);
+  maze = generateMaze(size);
+  tileSize = Math.floor(BOARD_SIZE / size);
+  canvas.width = canvas.height = tileSize * size;
+  end = { x: size - 1, y: size - 1 };
+  player = { ...start };
   draw();
 }
 
