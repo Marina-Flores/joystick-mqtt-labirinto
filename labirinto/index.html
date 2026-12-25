@@ -33,9 +33,11 @@
 <body>
 
 <h2>Jogo de Labirinto</h2>
+<p id="mqttStatus" role="status"></p>
 <p id="levelInfo"></p>
 <canvas id="gameCanvas" width="480" height="480"></canvas>
 
+<script src="config.js"></script>
 <script>
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -174,13 +176,12 @@ function loadLevel() {
 loadLevel();
 
 
-const brokerUrl = ''; 
-const client = mqtt.connect(brokerUrl);
+const client = connectMqtt(document.getElementById("mqttStatus"));
 
 client.on('connect', () => {
     console.log('Conectado ao broker MQTT');
-    client.subscribe('/ifpe/ads/joystick', (err) => {
-        if (!err) console.log('Inscrito no tópico /ifpe/ads/joystick');
+    client.subscribe(topic, (err) => {
+        if (!err) console.log('Inscrito no tópico', topic);
     });
 });
 

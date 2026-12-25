@@ -1,104 +1,92 @@
-# 🎮 Projeto ESP32 com Joystick e Jogo de Labirinto
+# Joystick-Controlled Maze Game over MQTT
 
-## 📖 Descrição do Projeto
+**English** | [Português](README.pt-BR.md)
 
-Este projeto integra um **ESP32 com joystick analógico** e um **jogo de labirinto em HTML/JS**, utilizando o protocolo **MQTT** para comunicação em tempo real. O joystick conectado ao ESP32 envia comandos (cima, baixo, esquerda, direita) para o broker **Mosquitto**, e o frontend exibe os movimentos em um jogo de labirinto, proporcionando uma experiência interativa de controle remoto.
+![Maze game controlled by the virtual joystick over MQTT](docs/demo.gif)
 
-O objetivo é demonstrar a aplicação de **sistemas embarcados**, **protocolos IoT** e **integração com frontend web** em um ambiente acadêmico.
+A browser maze game controlled in real time by an analog joystick connected to an ESP32. The two sides communicate only through MQTT messages, so the game can also be played with a **virtual joystick**, without any hardware.
 
-## 🛠️ Ferramentas Utilizadas
+This is an academic project developed at IFPE (Federal Institute of Pernambuco, Brazil) to bring together embedded systems, IoT messaging and a web frontend.
 
-* **ESP32 DevKit V1** (módulo ESP32-WROOM-32D)
-* **ESP-IDF** (framework oficial da Espressif)
-* **Mosquitto** (broker MQTT)
-* **Frontend em HTML + JavaScript** (com MQTT.js)
+## How it works
 
----
+```mermaid
+flowchart LR
+    A[ESP32 + analog joystick] -->|MQTT| C[MQTT broker]
+    B[Virtual joystick<br/>in the browser] -->|MQTT over WebSocket| C
+    C -->|MQTT over WebSocket| D[Maze game<br/>in the browser]
+```
 
-## ⚙️ Sistema Embarcado (ESP32 + Joystick)
+1. The ESP32 reads the joystick's two analog axes and averages the samples to reduce noise.
+2. It compares the reading with the resting position measured at startup. Movements inside a dead zone are ignored.
+3. It publishes `up`, `down`, `left` or `right` to the `/ifpe/ads/joystick` topic. While the joystick is held, the command is repeated every 500 ms.
+4. The game subscribes to the same topic and moves the player. There are three levels.
 
-O ESP32 lê os valores analógicos do joystick e converte em comandos de movimento (`up`, `down`, `left`, `right`). Esses comandos são enviados via **MQTT** para o tópico configurado.
+## Tech stack
 
-### Como executar
+- **Firmware:** C, ESP-IDF v5, FreeRTOS
+- **Messaging:** MQTT, Mosquitto
+- **Frontend:** HTML, CSS, JavaScript, Canvas, [MQTT.js](https://github.com/mqttjs/MQTT.js) (loaded from a CDN)
+- **Hardware:** ESP32 DevKit V1 (ESP32-WROOM-32D) and an analog joystick
 
-1. Instale o **ESP-IDF** seguindo a [documentação oficial](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/).
-2. Clone este repositório e abra o diretório `esp32_with_joystick/`.
-3. Configure o Wi-Fi e o broker MQTT no código fonte (`app_main.c`).
-4. Compile e envie o firmware para o ESP32:
+## Try it without hardware
+
+You need a browser, Python 3 (used only to serve the files) and an internet connection.
+
+1. Clone the repository and serve the `labirinto/` folder:
 
    ```bash
-   idf.py build
-   idf.py -p PORTA_FLASH flash monitor
+   git clone https://github.com/Marina-Flores/joystick-mqtt-labirinto.git
+   cd joystick-mqtt-labirinto
+   python3 -m http.server 8000 --bind 127.0.0.1 --directory labirinto
    ```
 
-O ESP32 começará a publicar mensagens no broker MQTT.
-
----
-
-## 🌐 Broker MQTT (Mosquitto)
-
-O **Mosquitto** atua como intermediário entre o ESP32 e o frontend.
-
-### Instalação (Windows)
-
-1. Baixe e instale o Mosquitto: [Mosquitto Downloads](https://mosquitto.org/download/)
-2. Configure para aceitar conexões locais (porta padrão `1883`) e **WebSocket** (porta `9001`).
-   Exemplo de configuração no `mosquitto.conf`:
+2. Open the game and the joystick in two windows, side by side. Replace `my-unique-topic` with a name of your own, the same in both addresses:
 
    ```
-   listener 1883
-   allow_anonymous true
-
-   listener 9001
-   protocol websockets
+   http://localhost:8000/?broker=wss://broker.hivemq.com:8884/mqtt&topic=my-unique-topic
+   http://localhost:8000/joystick.html?broker=wss://broker.hivemq.com:8884/mqtt&topic=my-unique-topic
    ```
-3. Inicie o broker:
+
+3. When both pages show "Conectado" (connected), drag the red circle or use the arrow keys in the joystick window.
+
+These addresses use a public broker, where anyone can read or publish to your topic. Do not send sensitive data.
+
+## Run it with a local broker
+
+1. Install [Mosquitto](https://mosquitto.org/download/) and start it from the repository root:
 
    ```bash
    mosquitto -c mosquitto.conf
    ```
 
----
+   The included configuration opens port 1883 for the ESP32 and port 9001 for the browser (WebSocket). It accepts connections without a password, so use it only on a trusted local network.
 
-## 🎮 Frontend - Jogo do Labirinto
+2. Serve the `labirinto/` folder as shown above, then open `http://localhost:8000` and `http://localhost:8000/joystick.html`.
 
-O frontend consiste em um jogo de labirinto desenvolvido em **HTML + JavaScript**, que se conecta ao broker **MQTT** para receber os comandos enviados pelo joystick no **ESP32**.
-Cada movimento publicado no tópico `/ifpe/ads/joystick` faz o personagem se mover no tabuleiro.
+By default, both pages connect to port 9001 on the host that serves them and use the `/ifpe/ads/joystick` topic. Use the `broker` and `topic` URL parameters to change this.
 
-### Como executar o frontend
+## Run it with the ESP32
 
-1. Abra o arquivo `index.html` (que está na pasta `frontend/`) em um navegador moderno (Chrome, Edge ou Firefox).
-2. No código, edite a variável `brokerUrl` com o endereço do broker MQTT (exemplo: `ws://192.168.1.100:9001`).
+1. Install [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/).
+2. Connect the joystick: horizontal axis (VRx) to GPIO34 and vertical axis (VRy) to GPIO35.
+3. In `esp32_with_joystick/main/app_main.c`, set `WIFI_SSID`, `WIFI_PASS` and `MQTT_URI`, for example `mqtt://192.168.1.100:1883`. Do not commit your Wi-Fi password.
+4. From the `esp32_with_joystick/` folder, build and flash the firmware, replacing `PORT` with your serial port:
 
-   ```javascript
-   const brokerUrl = "ws://SEU_IP:9001";
+   ```bash
+   idf.py set-target esp32
+   idf.py build
+   idf.py -p PORT flash monitor
    ```
 
-   ⚠️ É importante que o **Mosquitto** esteja configurado para aceitar conexões **WebSocket** (porta 9001).
-3. Assim que o ESP32 começar a publicar mensagens (`up`, `down`, `left`, `right`), o personagem se moverá no labirinto.
-4. O jogo possui múltiplos níveis que avançam automaticamente até a vitória final.
+Leave the joystick at rest while the board starts, because that is when it measures the center position.
 
-### Dependências
-
-O frontend utiliza apenas uma dependência externa:
-
-* [MQTT.js via CDN](https://unpkg.com/mqtt/dist/mqtt.min.js)
-
-Não é necessário instalar nada além do navegador.
-
----
-
-## 🚀 Estrutura do Repositório
+## Project structure
 
 ```
-📂 joystick-mqtt-labirinto
- ┣ 📂 esp32_with_joystick   → Código fonte do ESP32
- ┣ 📂 frontend              → Código do jogo em HTML/JS
- ┗ 📜 README.md             → Documentação do projeto
+esp32_with_joystick/   ESP32 firmware
+labirinto/             Maze game and virtual joystick
+docs/                  Demo GIF
+mosquitto.conf         Broker configuration for local testing
+README.pt-BR.md        Documentation in Portuguese
 ```
-
----
-
-## ✅ Conclusão
-
-Este projeto demonstra com sucesso a integração entre **sistemas embarcados (ESP32)**, **protocolo de comunicação (MQTT)** e **interfaces web interativas (HTML/JS)**, possibilitando o controle de um jogo em tempo real via joystick físico.

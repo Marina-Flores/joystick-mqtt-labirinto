@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joystick virtual</title>
+<style>
+  body {
+    text-align: center;
+    background: #eee;
+    font-family: sans-serif;
+  }
+  #base {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    margin: 24px auto;
+    border: 2px solid #000;
+    border-radius: 50%;
+    background: white;
+    touch-action: none;
+    cursor: grab;
+  }
+  #knob {
+    position: absolute;
+    left: 80px;
+    top: 80px;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: red;
+    pointer-events: none;
+  }
+  #direction {
+    font-size: 20px;
+    min-height: 1.5em;
+  }
+</style>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+
+<h2>Joystick virtual</h2>
+<p id="mqttStatus" role="status"></p>
+<div id="base"><div id="knob"></div></div>
+<p id="direction">parado</p>
+<p id="axes"></p>
+<p>Arraste o círculo ou use as setas do teclado.</p>
+
+<script src="config.js"></script>
+<script>
+// Simula o ESP32: mesma leitura (0 a 4095), zona morta e repetição de app_main.c
+const CENTER = 2048;
+const ADC_MAX = 4095;
+const DEADZONE = 300;
+const REPEAT_DELAY = 500;
+const READ_INTERVAL = 50;
+const RADIUS = 80;
+
+const base = document.getElementById("base");
+const knob = document.getElementById("knob");
+const directionText = document.getElementById("direction");
+const axesText = document.getElementById("axes");
+
+const axes = { x: CENTER, y: CENTER };
+const pressedKeys = new Set();
+let dragging = false;
+let lastDirection = null;
+let lastPublishTime = 0;
+
+// nx e ny vão de -1 a 1; ny positivo é para cima, como no joystick real
+function setPosition(nx, ny) {
+  axes.x = Math.round(CENTER + nx * (ADC_MAX - CENTER));
+  axes.y = Math.round(CENTER + ny * (ADC_MAX - CENTER));
+  knob.style.transform = `translate(${nx * RADIUS}px, ${-ny * RADIUS}px)`;
+  axesText.textContent = `x: ${axes.x} | y: ${axes.y}`;
+}
+
+function readDirection() {
+  if (axes.x > CENTER + DEADZONE) return "right";
+  if (axes.x < CENTER - DEADZONE) return "left";
+  if (axes.y > CENTER + DEADZONE) return "up";
+  if (axes.y < CENTER - DEADZONE) return "down";
+  return null;
+}
+
+function drag(event) {
+  const box = base.getBoundingClientRect();
+  let nx = (event.clientX - box.left - box.width / 2) / RADIUS;
+  let ny = -(event.clientY - box.top - box.height / 2) / RADIUS;
+  const length = Math.hypot(nx, ny);
+  if (length > 1) {
+    nx /= length;
+    ny /= length;
+  }
+  setPosition(nx, ny);
+}
+
+function release() {
+  dragging = false;
+  pressedKeys.clear();
+  setPosition(0, 0);
+}
+
+base.addEventListener("pointerdown", (event) => {
+  dragging = true;
+  base.setPointerCapture(event.pointerId);
+  drag(event);
+});
+base.addEventListener("pointermove", (event) => { if (dragging) drag(event); });
+base.addEventListener("pointerup", release);
+base.addEventListener("pointercancel", release);
+
+function updateFromKeys() {
+  const nx = pressedKeys.has("ArrowRight") - pressedKeys.has("ArrowLeft");
+  const ny = pressedKeys.has("ArrowUp") - pressedKeys.has("ArrowDown");
+  setPosition(nx, ny);
+  publishDirection(); // não espera a próxima leitura, para não perder toques rápidos
+}
+window.addEventListener("keydown", (event) => {
+  if (!event.key.startsWith("Arrow")) return;
+  event.preventDefault();
+  pressedKeys.add(event.key);
+  updateFromKeys();
+});
+window.addEventListener("keyup", (event) => {
+  if (pressedKeys.delete(event.key)) updateFromKeys();
+});
+window.addEventListener("blur", release);
+
+const client = connectMqtt(document.getElementById("mqttStatus"));
+
+function publishDirection() {
+  const direction = readDirection();
+  directionText.textContent = direction ?? "parado";
+  if (direction === null) {
+    lastDirection = null;
+    return;
+  }
+  // Sem conexão não publica: a biblioteca guardaria os comandos e soltaria todos de uma vez
+  if (!client.connected) return;
+
+  const now = performance.now();
+  if (direction !== lastDirection || now - lastPublishTime >= REPEAT_DELAY) {
+    client.publish(topic, direction, { qos: 1 });
+    lastDirection = direction;
+    lastPublishTime = now;
+  }
+}
+
+setInterval(publishDirection, READ_INTERVAL);
+
+setPosition(0, 0);
+</script>
+
+</body>
+</html>
