@@ -12,8 +12,39 @@
   canvas {
     background: white;
     display: block;
-    margin: 10px auto;
     border: 2px solid #000;
+  }
+  .board {
+    position: relative;
+    width: fit-content;
+    margin: 10px auto;
+  }
+  #victory {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    background: rgba(255, 255, 255, 0.92);
+  }
+  #victory[hidden] {
+    display: none;
+  }
+  #victory h3 {
+    margin: 0;
+    font-size: 32px;
+    color: green;
+  }
+  #victory p {
+    margin: 0;
+  }
+  #victory button {
+    font-size: 20px;
+    padding: 10px 24px;
+    cursor: pointer;
   }
   .controls {
     display: grid;
@@ -35,7 +66,15 @@
 <h2>Jogo de Labirinto</h2>
 <p id="mqttStatus" role="status"></p>
 <p id="levelInfo"></p>
-<canvas id="gameCanvas" width="480" height="480"></canvas>
+<div class="board">
+  <canvas id="gameCanvas" width="480" height="480"></canvas>
+  <div id="victory" role="dialog" aria-labelledby="victoryTitle" aria-describedby="victoryText" hidden>
+    <h3 id="victoryTitle">Parabéns!</h3>
+    <p id="victoryText"></p>
+    <button id="continueButton" type="button"></button>
+    <p>Ou solte o joystick e mova de novo.</p>
+  </div>
+</div>
 
 <script src="config.js"></script>
 <script>
@@ -45,6 +84,11 @@ const tileSize = 40;
 const rows = 12;
 const cols = 12;
 const levelInfo = document.getElementById("levelInfo");
+const victory = document.getElementById("victory");
+const victoryText = document.getElementById("victoryText");
+const continueButton = document.getElementById("continueButton");
+const RELEASE_TIME = 1000;
+let lastCommandTime = 0;
 
 const levels = [
   [
@@ -151,19 +195,36 @@ function moveByDirection(direction) {
 }
 
 function checkWin() {
-  if (player.x === end.x && player.y === end.y) {
-    setTimeout(() => {
-      if (currentLevel < levels.length - 1) {
-        alert("Parabéns! Próximo nível!");
-        currentLevel++;
-        loadLevel();
-      } else {
-        alert("Você venceu todos os níveis! Reiniciando...");
-        currentLevel = 0;
-        loadLevel();
-      }
-    }, 100);
-  }
+  if (player.x === end.x && player.y === end.y) showVictory();
+}
+
+function showVictory() {
+  const lastLevel = currentLevel === levels.length - 1;
+  victoryText.textContent = lastLevel
+    ? "Você venceu todos os níveis!"
+    : `Você completou o nível ${currentLevel + 1}.`;
+  continueButton.textContent = lastLevel ? "Jogar de novo" : "Próximo nível";
+  victory.hidden = false;
+  continueButton.focus();
+}
+
+function nextLevel() {
+  victory.hidden = true;
+  currentLevel = (currentLevel + 1) % levels.length;
+  loadLevel();
+}
+
+continueButton.addEventListener("click", nextLevel);
+
+// Na tela de vitória, o joystick só continua depois de ser solto. Pressionado, ele
+// repete o comando a cada 500 ms, então uma pausa maior indica que foi solto.
+function handleCommand(direction) {
+  const now = performance.now();
+  const released = now - lastCommandTime > RELEASE_TIME;
+  lastCommandTime = now;
+
+  if (victory.hidden) moveByDirection(direction);
+  else if (released) nextLevel();
 }
 
 function loadLevel() {
@@ -188,7 +249,7 @@ client.on('connect', () => {
 client.on('message', (topic, message) => {
     const comando = message.toString();
     console.log('Mensagem recebida:', comando);
-    moveByDirection(comando);
+    handleCommand(comando);
 });
 </script>
 
